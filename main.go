@@ -80,8 +80,6 @@ func main() {
 			},
 			"config": map[string]interface{}{
 				"base_url":         config.BaseURL,
-				"username":         config.Username,
-				"client_id":        config.ClientID,
 				"scrape_interval":  config.ScrapeInterval.String(),
 				"device_filtering": config.DeviceIDs != "",
 				"device_ids":       config.DeviceIDs,
@@ -115,8 +113,6 @@ func main() {
 			},
 			"config": map[string]interface{}{
 				"base_url":         config.BaseURL,
-				"username":         config.Username,
-				"client_id":        config.ClientID,
 				"scrape_interval":  config.ScrapeInterval.String(),
 				"device_filtering": config.DeviceIDs != "",
 				"device_ids":       config.DeviceIDs,
@@ -152,8 +148,9 @@ func main() {
 	})
 
 	server := &http.Server{
-		Addr:    config.ListenAddress,
-		Handler: mux,
+		Addr:              config.ListenAddress,
+		Handler:           mux,
+		ReadHeaderTimeout: 10 * time.Second,
 	}
 
 	// Setup graceful shutdown

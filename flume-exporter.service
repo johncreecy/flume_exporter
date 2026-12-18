@@ -1,35 +1,26 @@
 [Unit]
 Description=Flume Water Prometheus Exporter
-Documentation=https://github.com/flume-water-prometheus-exporter
-After=network.target
-Wants=network.target
+After=network-online.target
+Wants=network-online.target
 
 [Service]
 Type=simple
-User=pi
-Group=pi
-ExecStart=/usr/local/bin/flume-exporter
+ExecStart=/usr/local/bin/flume_exporter
+# Credentials live in a root-readable file, not in the unit
+EnvironmentFile=/etc/flume_exporter/config.env
 Restart=always
 RestartSec=10
-StandardOutput=journal
-StandardError=journal
-SyslogIdentifier=flume-exporter
 
-# Environment variables (alternatively use EnvironmentFile)
-# Environment=FLUME_CLIENT_ID=your_client_id
-# Environment=FLUME_CLIENT_SECRET=your_client_secret
-# Environment=FLUME_USERNAME=your_username
-# Environment=FLUME_PASSWORD=your_password
+# Run as a transient unprivileged user; tokens are cached in
+# /var/lib/flume_exporter (exposed to the exporter as $STATE_DIRECTORY).
+DynamicUser=yes
+StateDirectory=flume_exporter
 
-# Use environment file instead (recommended for security)
-EnvironmentFile=/etc/flume-exporter/config.env
-
-# Security settings
+# Hardening
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=true
-ReadWritePaths=/tmp
 
 [Install]
 WantedBy=multi-user.target

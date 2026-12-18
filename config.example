@@ -6,7 +6,7 @@ FLUME_USERNAME=your_email@example.com
 FLUME_PASSWORD=your_flume_password
 
 # Server Configuration (OPTIONAL)
-LISTEN_ADDRESS=:8080
+LISTEN_ADDRESS=:9193
 METRICS_PATH=/metrics
 BASE_URL=https://api.flumewater.com
 
@@ -21,5 +21,5 @@ SCRAPE_INTERVAL=30s
 # Request timeout (default: 10s)
 TIMEOUT=10s
 
-# Copy this file to .env and fill in your credentials:
+# Copy this file to .env (or /etc/flume_exporter/config.env for systemd) and fill in your credentials:
 # cp config.example .env

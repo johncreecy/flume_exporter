@@ -1,0 +1,83 @@
+package main
+
+import (
+	"encoding/json"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestCalculateOptimalScrapeInterval(t *testing.T) {
+	c := NewConfig()
+	tests := []struct {
+		devices int
+		want    time.Duration
+	}{
+		{0, 2 * time.Minute},    // floor
+		{3, 2 * time.Minute},    // 30s * 4 = 120s
+		{10, 330 * time.Second}, // 30s * 11
+		{50, 10 * time.Minute},  // ceiling
+	}
+	for _, tt := range tests {
+		if got := c.calculateOptimalScrapeInterval(tt.devices); got != tt.want {
+			t.Errorf("devices=%d: got %v, want %v", tt.devices, got, tt.want)
+		}
+	}
+}
+
+func TestGetScrapeIntervalHonorsCustomValue(t *testing.T) {
+	c := NewConfig()
+	c.ScrapeInterval = 45 * time.Second
+	if got := c.GetScrapeInterval(10); got != 45*time.Second {
+		t.Errorf("got %v, want 45s", got)
+	}
+}
+
+func TestShouldProcessDevice(t *testing.T) {
+	e := &FlumeExporter{config: &Config{}}
+	if !e.shouldProcessDevice("123") {
+		t.Error("no filter should process every device")
+	}
+	e.config.DeviceIDs = "123, 456"
+	for id, want := range map[string]bool{"123": true, "456": true, "789": false, "": false} {
+		if got := e.shouldProcessDevice(id); got != want {
+			t.Errorf("shouldProcessDevice(%q) = %v, want %v", id, got, want)
+		}
+	}
+}
+
+func TestRateLimiterSpacesCalls(t *testing.T) {
+	rl := NewRateLimiter(30 * time.Millisecond)
+	rl.Wait()
+	start := time.Now()
+	rl.Wait()
+	if elapsed := time.Since(start); elapsed < 25*time.Millisecond {
+		t.Errorf("second Wait returned after %v, want >= ~30ms", elapsed)
+	}
+}
+
+func TestAuthenticationStatusDoesNotLeakTokens(t *testing.T) {
+	c := &FlumeClient{
+		accessToken:  "ACCESS-TOKEN-SECRET-VALUE",
+		refreshToken: "REFRESH-TOKEN-SECRET-VALUE",
+		tokenExpiry:  time.Now().Add(time.Hour),
+	}
+	out, err := json.Marshal(c.GetAuthenticationStatus())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, secret := range []string{"ACCESS-TOKEN", "REFRESH-TOKEN"} {
+		if strings.Contains(string(out), secret) {
+			t.Errorf("status output contains %q: %s", secret, out)
+		}
+	}
+}
+
+func TestDefaultTokenFileUsesStateDirectory(t *testing.T) {
+	t.Setenv("STATE_DIRECTORY", "/var/lib/flume-exporter")
+	want := filepath.Join("/var/lib/flume-exporter", "tokens.json")
+	if got := defaultTokenFile(); got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}

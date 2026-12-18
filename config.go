@@ -6,6 +6,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -33,6 +34,21 @@ type Config struct {
 
 	// Device filtering
 	DeviceIDs string
+
+	// Where OAuth tokens are cached between restarts
+	TokenFile string
+}
+
+// defaultTokenFile picks a private, persistent location for the token cache:
+// the systemd state directory if set, otherwise the user cache directory.
+func defaultTokenFile() string {
+	if dir := os.Getenv("STATE_DIRECTORY"); dir != "" {
+		return filepath.Join(strings.Split(dir, ":")[0], "tokens.json")
+	}
+	if dir, err := os.UserCacheDir(); err == nil {
+		return filepath.Join(dir, "flume_exporter", "tokens.json")
+	}
+	return filepath.Join(os.TempDir(), "flume_exporter_tokens.json")
 }
 
 // NewConfig creates a new configuration with default values
@@ -43,6 +59,7 @@ func NewConfig() *Config {
 		ScrapeInterval: 30 * time.Second,
 		Timeout:        10 * time.Second,
 		BaseURL:        "https://api.flumewater.com",
+		TokenFile:      defaultTokenFile(),
 		APIMinInterval: 30 * time.Second, // Default: minimum 30 seconds between API requests (120 requests/hour limit)
 	}
 }
@@ -64,30 +81,12 @@ func LoadConfig() (*Config, error) {
 	flag.DurationVar(&config.APIMinInterval, "api-min-interval", config.APIMinInterval, "Minimum interval between Flume API requests")
 	flag.StringVar(&config.DeviceIDs, "device-ids", "", "Comma-separated list of device IDs to scrape (e.g., 123,456,789)")
 
+	flag.StringVar(&config.TokenFile, "token-file", config.TokenFile, "File used to cache OAuth tokens (env TOKEN_FILE)")
+
 	// Add flag to clear tokens
 	clearTokens := flag.Bool("clear-tokens", false, "Clear stored authentication tokens")
 
 	flag.Parse()
-
-	// Handle clear-tokens flag
-	if *clearTokens {
-		homeDir, err := os.UserHomeDir()
-		if err != nil {
-			log.Printf("Warning: Could not determine home directory: %v", err)
-			homeDir = "."
-		}
-		tokenFile := filepath.Join(homeDir, ".flume_exporter_tokens.json")
-
-		if err := os.Remove(tokenFile); err != nil {
-			if os.IsNotExist(err) {
-				log.Println("No token file found to clear")
-			} else {
-				log.Printf("Warning: Failed to remove token file: %v", err)
-			}
-		} else {
-			log.Println("Authentication tokens cleared successfully")
-		}
-	}
 
 	// Override with environment variables if present
 	if val := os.Getenv("FLUME_CLIENT_ID"); val != "" {
@@ -134,6 +133,22 @@ func LoadConfig() (*Config, error) {
 	}
 	if val := os.Getenv("DEVICE_IDS"); val != "" {
 		config.DeviceIDs = val
+	}
+	if val := os.Getenv("TOKEN_FILE"); val != "" {
+		config.TokenFile = val
+	}
+
+	// Handle clear-tokens flag (after env overrides so TOKEN_FILE is honored)
+	if *clearTokens {
+		if err := os.Remove(config.TokenFile); err != nil {
+			if os.IsNotExist(err) {
+				log.Println("No token file found to clear")
+			} else {
+				log.Printf("Warning: Failed to remove token file: %v", err)
+			}
+		} else {
+			log.Println("Authentication tokens cleared successfully")
+		}
 	}
 
 	// Validate required configuration with helpful error messages

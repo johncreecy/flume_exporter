@@ -1,4 +1,4 @@
-module github.com/flume-water-prometheus-exporter
+module flume_exporter
 
 go 1.23.0
 

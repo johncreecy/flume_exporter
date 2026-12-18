@@ -44,8 +44,7 @@ type TokenData struct {
 
 // NewFlumeClient creates a new Flume API client
 func NewFlumeClient(config *Config, metrics *Metrics) *FlumeClient {
-	// Always use /tmp for token storage - it's guaranteed to be writable
-	tokenFile := "/tmp/flume_exporter_tokens.json"
+	tokenFile := config.TokenFile
 	log.Printf("Using token file: %s", tokenFile)
 
 	client := &FlumeClient{
@@ -502,20 +501,12 @@ func (c *FlumeClient) GetDevices() ([]Device, error) {
 		return nil, fmt.Errorf("failed to ensure valid token: %w", err)
 	}
 
-	log.Printf("GetDevices: Using access token: %s...", c.accessToken[:10])
-
 	req, err := http.NewRequest("GET", c.baseURL+"/me/devices", nil)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create devices request: %w", err)
 	}
 
 	req.Header.Set("Authorization", "Bearer "+c.accessToken)
-	if len(c.accessToken) >= 10 {
-		log.Printf("GetDevices: Set Authorization header: Bearer %s...", c.accessToken[:10])
-	} else {
-		log.Printf("GetDevices: Set Authorization header: Bearer %s", c.accessToken)
-	}
-	log.Printf("GetDevices: Full Authorization header: %s", req.Header.Get("Authorization"))
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
@@ -928,16 +919,6 @@ func (c *FlumeClient) GetAuthenticationStatus() map[string]interface{} {
 		"token_file":        c.tokenFile,
 	}
 
-	if c.accessToken != "" {
-		status["access_token_length"] = len(c.accessToken)
-		status["access_token_preview"] = c.accessToken[:min(10, len(c.accessToken))] + "..."
-	}
-
-	if c.refreshToken != "" {
-		status["refresh_token_length"] = len(c.refreshToken)
-		status["refresh_token_preview"] = c.refreshToken[:min(10, len(c.refreshToken))] + "..."
-	}
-
 	return status
 }
 
@@ -1002,14 +983,6 @@ func (c *FlumeClient) extractUserIDFromToken() int {
 	}
 
 	return 0
-}
-
-// min returns the minimum of two integers
-func min(a, b int) int {
-	if a < b {
-		return a
-	}
-	return b
 }
 
 // checkRateLimitError checks if the response indicates a rate limit error (429) and records it
