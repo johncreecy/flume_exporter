@@ -1,0 +1,10 @@
+.git
+.github
+out
+flume_exporter
+*.exe
+.env
+.env.*
+config.env
+tokens.json
+*.tokens.json

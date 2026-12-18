@@ -11,6 +11,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/prometheus/client_golang/prometheus"
+	versioncollector "github.com/prometheus/client_golang/prometheus/collectors/version"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 )
 
@@ -38,6 +40,8 @@ func main() {
 
 	// Create metrics and exporter
 	metrics := NewMetrics()
+	// flume_exporter_build_info: version, revision and Go version (set at build time, see Dockerfile)
+	prometheus.MustRegister(versioncollector.NewCollector("flume_exporter"))
 	exporter := NewFlumeExporter(nil, config, metrics) // Pass metrics parameter
 
 	// Create Flume client

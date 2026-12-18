@@ -4,6 +4,10 @@ A Prometheus exporter for [Flume](https://flumewater.com/) water monitoring devi
 
 > This project is not affiliated with Flume, Inc. It is an unofficial client for the Flume Personal API. Make sure your use complies with [Flume's API terms](https://flumetech.readme.io/reference/introduction).
 
+![Grafana dashboard showing flow rate, estimated hourly usage and 30 days of daily water usage](docs/dashboard-flume.png)
+
+The screenshot is the included [Grafana dashboard](#grafana-dashboard).
+
 ## Features
 
 - Current flow rate, per-period usage and daily totals per device
@@ -12,7 +16,8 @@ A Prometheus exporter for [Flume](https://flumewater.com/) water monitoring devi
 - Token caching, with refresh before expiry, to keep API calls low
 - Built-in rate limiting to stay under Flume's API limit (about 120 requests/hour)
 - Exporter health metrics, including a rate-limit error counter
-- A reference [Grafana dashboard](grafana-dashboard.json)
+- A ready-made [Grafana dashboard](#grafana-dashboard)
+- Docker image and prebuilt binaries for Linux (amd64, arm64, armv7) and Windows
 
 ## Requirements
 
@@ -28,6 +33,28 @@ go build -o flume_exporter
 ```
 
 Cross-compile for a Raspberry Pi with `GOOS=linux GOARCH=arm64 go build -o flume_exporter` (use `GOARCH=arm` for 32-bit).
+
+### Container build (only Docker needed)
+
+Tests and builds run inside containers, so no Go toolchain is required:
+
+```bash
+scripts/build.sh test       # gofmt, go vet, go test
+scripts/build.sh binaries   # linux amd64/arm64/armv7 and windows amd64 into ./out
+scripts/build.sh image      # runtime image for this machine
+```
+
+### Docker
+
+Copy `config.example` to `.env`, fill in your Flume credentials, then:
+
+```bash
+docker run -d --name flume_exporter --restart unless-stopped \
+  -p 9193:9193 --env-file .env -v flume_tokens:/data \
+  flume_exporter:dev
+```
+
+The `/data` volume keeps the cached login token across restarts, which saves API calls.
 
 ## Configuration
 
@@ -94,6 +121,18 @@ scrape_configs:
 
 The exporter collects from the Flume API on its own schedule, so Prometheus scraping more often does not cause extra API calls.
 
+## Grafana dashboard
+
+Import [`grafana/flume-water.json`](grafana/flume-water.json) with **Dashboards → New → Import → Upload JSON file**, then pick your Prometheus datasource.
+
+- **Overview (one screen):** flow right now, water used today, average per day, a 24-hour estimate, a leak check and the Flume API status, then the flow-rate graph, estimated hourly usage, the last 30 days as a bar chart, and your devices.
+- **Collapsible sections:** usage history, flow detail and exporter health.
+
+Things worth knowing:
+
+- Flume's daily totals are refreshed only at startup, around 6 AM, around 6 PM and on a new day (to stay under the API limit), so **Used today** lags during the day. **Last 24h (estimate)** and **Estimated usage per hour** are calculated from the flow-rate samples instead, so they are rough figures.
+- **Leak check** shows the lowest flow rate in the last 2 hours. It should read 0 (water was off at least once). A value above 0 means water has been running non-stop for 2 hours.
+
 ## Metrics
 
 | Metric | Type | Labels | Description |
@@ -106,6 +145,7 @@ The exporter collects from the Flume API on its own schedule, so Prometheus scra
 | `flume_exporter_scrape_success` | Gauge | `endpoint` | 1 if the last call succeeded |
 | `flume_exporter_last_scrape_timestamp_seconds` | Gauge | `endpoint` | Unix time of the last call |
 | `flume_exporter_rate_limit_errors_total` | Counter | `endpoint` | Rate-limit (HTTP 429) responses from Flume |
+| `flume_exporter_build_info` | Gauge | `version`, `revision`, `goversion` | Version of the exporter, always 1 |
 
 Example alert for rate-limit trouble:
 

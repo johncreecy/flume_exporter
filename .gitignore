@@ -7,3 +7,5 @@ config.env
 *.tokens.json
 tokens.json
 .DS_Store
+
+out/
