@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   release:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -37,8 +37,9 @@ jobs:
             echo "PRERELEASE=true" >> "$GITHUB_ENV"
           fi
 
-      # multi-platform builds need a buildx builder with the container driver
-      - run: docker buildx create --use
+      # multi-platform builds need a buildx builder with the container driver; its buildkit image is pinned
+      # (bump by hand: https://hub.docker.com/r/moby/buildkit/tags)
+      - run: docker buildx create --use --driver-opt image=moby/buildkit:v0.35.2@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
 
       - name: test
         run: scripts/build.sh test
@@ -59,6 +60,7 @@ jobs:
             --platform linux/amd64,linux/arm64,linux/arm/v7 \
             --build-arg "VERSION=$VERSION" --build-arg "COMMIT=$GITHUB_SHA" \
             -t "$image:$VERSION" -t "$image:$moving" \
+            --provenance=mode=max --sbom=true \
             --push .
 
       - name: release
