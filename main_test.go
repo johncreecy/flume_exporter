@@ -81,3 +81,12 @@ func TestDefaultTokenFileUsesStateDirectory(t *testing.T) {
 		t.Errorf("got %q, want %q", got, want)
 	}
 }
+
+func TestShortID(t *testing.T) {
+	if got := shortID("7066603621337058035"); got != "…8035" {
+		t.Errorf("shortID = %q", got)
+	}
+	if got := shortID("abc"); got != "abc" {
+		t.Errorf("shortID(short) = %q", got)
+	}
+}

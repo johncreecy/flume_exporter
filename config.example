@@ -6,6 +6,8 @@ FLUME_USERNAME=your_email@example.com
 FLUME_PASSWORD=your_flume_password
 
 # Server Configuration (OPTIONAL)
+# Listen on every interface by default. Prefer 127.0.0.1:9193 (same machine) or your LAN address.
+# The endpoint has no authentication, so keep it off the internet.
 LISTEN_ADDRESS=:9193
 METRICS_PATH=/metrics
 BASE_URL=https://api.flumewater.com

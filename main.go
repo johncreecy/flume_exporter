@@ -83,10 +83,8 @@ func main() {
 				"status": authStatus,
 			},
 			"config": map[string]interface{}{
-				"base_url":         config.BaseURL,
 				"scrape_interval":  config.ScrapeInterval.String(),
 				"device_filtering": config.DeviceIDs != "",
-				"device_ids":       config.DeviceIDs,
 			},
 		}
 
@@ -116,10 +114,8 @@ func main() {
 				"status": authStatus,
 			},
 			"config": map[string]interface{}{
-				"base_url":         config.BaseURL,
 				"scrape_interval":  config.ScrapeInterval.String(),
 				"device_filtering": config.DeviceIDs != "",
-				"device_ids":       config.DeviceIDs,
 			},
 		}
 
@@ -155,6 +151,9 @@ func main() {
 		Addr:              config.ListenAddress,
 		Handler:           mux,
 		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		WriteTimeout:      60 * time.Second,
+		IdleTimeout:       120 * time.Second,
 	}
 
 	// Setup graceful shutdown

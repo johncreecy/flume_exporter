@@ -68,11 +68,11 @@ func NewConfig() *Config {
 func LoadConfig() (*Config, error) {
 	config := NewConfig()
 
-	// Define command line flags
+	// Define command line flags. The client secret and password are deliberately
+	// not flags: command-line arguments are visible to other users in the process
+	// list. Set FLUME_CLIENT_SECRET and FLUME_PASSWORD in the environment instead.
 	flag.StringVar(&config.ClientID, "client-id", "", "Flume API client ID")
-	flag.StringVar(&config.ClientSecret, "client-secret", "", "Flume API client secret")
 	flag.StringVar(&config.Username, "username", "", "Flume account email address")
-	flag.StringVar(&config.Password, "password", "", "Flume account password")
 	flag.StringVar(&config.ListenAddress, "listen-address", config.ListenAddress, "Address to listen on")
 	flag.StringVar(&config.MetricsPath, "metrics-path", config.MetricsPath, "Path under which to expose metrics")
 	flag.DurationVar(&config.ScrapeInterval, "scrape-interval", config.ScrapeInterval, "Interval between metric scrapes")
@@ -157,7 +157,7 @@ func LoadConfig() (*Config, error) {
 			"Get your API credentials from: https://portal.flumewater.com/ -> Settings -> Generate API Client")
 	}
 	if config.ClientSecret == "" {
-		return nil, fmt.Errorf("client secret is required (set via --client-secret flag or FLUME_CLIENT_SECRET env var)\n" +
+		return nil, fmt.Errorf("client secret is required (set the FLUME_CLIENT_SECRET environment variable)\n" +
 			"Get your API credentials from: https://portal.flumewater.com/ -> Settings -> Generate API Client")
 	}
 	if config.Username == "" {
@@ -165,7 +165,7 @@ func LoadConfig() (*Config, error) {
 			"This should be the email address you use to log into your Flume account")
 	}
 	if config.Password == "" {
-		return nil, fmt.Errorf("password is required (set via --password flag or FLUME_PASSWORD env var)\n" +
+		return nil, fmt.Errorf("password is required (set the FLUME_PASSWORD environment variable)\n" +
 			"This should be the password for your Flume account")
 	}
 

@@ -24,7 +24,7 @@ image)
 	docker build --progress=quiet $ARGS -t "flume_exporter:$VERSION" . >/dev/null
 	echo "built image flume_exporter:$VERSION"
 	echo "run it with:"
-	echo "  docker run --rm -p 9193:9193 --env-file .env -v flume_tokens:/data flume_exporter:$VERSION"
+	echo "  docker run --rm -p 127.0.0.1:9193:9193 --env-file .env -v flume_tokens:/data flume_exporter:$VERSION"
 	echo "(copy config.example to .env and fill in your Flume credentials first)"
 	;;
 binaries)

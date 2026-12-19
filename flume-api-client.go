@@ -314,7 +314,6 @@ func (c *FlumeClient) refreshAccessToken() error {
 
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(resp.Body)
-		log.Printf("refreshAccessToken: Error response body: %s", string(body))
 		return fmt.Errorf("refresh token request failed with status %d: %s", resp.StatusCode, string(body))
 	}
 
@@ -349,7 +348,7 @@ func (c *FlumeClient) refreshAccessToken() error {
 
 // Authenticate obtains access token from the Flume API
 func (c *FlumeClient) Authenticate() error {
-	log.Printf("Authenticate: Starting authentication with username: %s", c.username)
+	log.Printf("Authenticate: Starting authentication")
 
 	tokenData := map[string]string{
 		"grant_type":    "password",
@@ -358,13 +357,6 @@ func (c *FlumeClient) Authenticate() error {
 		"username":      c.username,
 		"password":      c.password,
 	}
-
-	log.Printf("Authenticate: Token request data: %+v", map[string]string{
-		"grant_type": "password",
-		"client_id":  c.clientID,
-		"username":   c.username,
-		"password":   "***",
-	})
 
 	jsonData, err := json.Marshal(tokenData)
 	if err != nil {
@@ -389,22 +381,10 @@ func (c *FlumeClient) Authenticate() error {
 
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(resp.Body)
-		log.Printf("Authenticate: Error response body: %s", string(body))
 		return fmt.Errorf("token request failed with status %d: %s", resp.StatusCode, string(body))
 	}
 
-	// Log the response body for debugging
 	body, _ := io.ReadAll(resp.Body)
-	log.Printf("Authenticate: Response body: %s", string(body))
-	log.Printf("Authenticate: Response headers: %+v", resp.Header)
-
-	// Try to parse as generic JSON first to see the structure
-	var rawResponse map[string]interface{}
-	if err := json.Unmarshal(body, &rawResponse); err != nil {
-		log.Printf("Authenticate: Failed to parse as generic JSON: %v", err)
-	} else {
-		log.Printf("Authenticate: Raw response structure: %+v", rawResponse)
-	}
 
 	// Create a new reader since we consumed the body
 	bodyReader := bytes.NewReader(body)
@@ -412,7 +392,6 @@ func (c *FlumeClient) Authenticate() error {
 	var tokenResp TokenResponse
 	if err := json.NewDecoder(bodyReader).Decode(&tokenResp); err != nil {
 		log.Printf("Authenticate: Failed to decode response: %v", err)
-		log.Printf("Authenticate: Raw response: %s", string(body))
 		return fmt.Errorf("failed to decode token response: %w", err)
 	}
 
@@ -567,15 +546,12 @@ func (c *FlumeClient) GetCurrentFlowRate(deviceID string) (*FlowRateResponse, er
 
 	// Parse user ID from response
 	meBody, _ := io.ReadAll(meResp.Body)
-	log.Printf("GetCurrentFlowRate: /me response body: %s", string(meBody))
 
 	// Try to parse as generic JSON first to see the structure
 	var meData map[string]interface{}
 	if err := json.Unmarshal(meBody, &meData); err != nil {
 		return nil, fmt.Errorf("failed to decode me response: %w", err)
 	}
-
-	log.Printf("GetCurrentFlowRate: /me response structure: %+v", meData)
 
 	// Extract user ID from the response
 	var userID int
@@ -584,36 +560,29 @@ func (c *FlumeClient) GetCurrentFlowRate(deviceID string) (*FlowRateResponse, er
 			// Try to get user ID from the 'id' field first (as shown in the /me response)
 			if userIDFloat, ok := firstItem["id"].(float64); ok {
 				userID = int(userIDFloat)
-				log.Printf("GetCurrentFlowRate: Found user ID in 'id' field: %d", userID)
 			} else if userIDInt, ok := firstItem["id"].(int); ok {
 				userID = userIDInt
-				log.Printf("GetCurrentFlowRate: Found user ID in 'id' field: %d", userID)
 			} else if userIDStr, ok := firstItem["id"].(string); ok {
 				// Try to parse string user ID
 				if parsed, err := fmt.Sscanf(userIDStr, "%d", &userID); err != nil || parsed != 1 {
 					return nil, fmt.Errorf("failed to parse id string '%s': %w", userIDStr, err)
 				}
-				log.Printf("GetCurrentFlowRate: Found user ID in 'id' field (string): %d", userID)
 			} else {
 				// Fallback: try to get from 'user_id' field
 				if userIDFloat, ok := firstItem["user_id"].(float64); ok {
 					userID = int(userIDFloat)
-					log.Printf("GetCurrentFlowRate: Found user ID in 'user_id' field: %d", userID)
 				} else if userIDInt, ok := firstItem["user_id"].(int); ok {
 					userID = userIDInt
-					log.Printf("GetCurrentFlowRate: Found user ID in 'user_id' field: %d", userID)
 				} else if userIDStr, ok := firstItem["user_id"].(string); ok {
 					// Try to parse string user ID
 					if parsed, err := fmt.Sscanf(userIDStr, "%d", &userID); err != nil || parsed != 1 {
 						return nil, fmt.Errorf("failed to parse user_id string '%s': %w", userIDStr, err)
 					}
-					log.Printf("GetCurrentFlowRate: Found user ID in 'user_id' field (string): %d", userID)
 				} else {
 					log.Printf("GetCurrentFlowRate: Neither 'id' nor 'user_id' field found in /me response")
 					// Final fallback: try to extract from JWT token
 					if userIDFromToken := c.extractUserIDFromToken(); userIDFromToken > 0 {
 						userID = userIDFromToken
-						log.Printf("GetCurrentFlowRate: Using user ID from JWT token: %d", userID)
 					} else {
 						return nil, fmt.Errorf("could not extract user ID from /me response or JWT token")
 					}
@@ -626,9 +595,7 @@ func (c *FlumeClient) GetCurrentFlowRate(deviceID string) (*FlowRateResponse, er
 		return nil, fmt.Errorf("invalid user ID (0) extracted from /me response")
 	}
 
-	log.Printf("GetCurrentFlowRate: Extracted user ID: %d", userID)
 	url := fmt.Sprintf("%s/users/%d/devices/%s/query/active", c.baseURL, userID, deviceID)
-	log.Printf("GetCurrentFlowRate: Querying URL: %s", url)
 
 	req, err := http.NewRequest("GET", url, nil)
 	if err != nil {
@@ -654,10 +621,9 @@ func (c *FlumeClient) GetCurrentFlowRate(deviceID string) (*FlowRateResponse, er
 		return nil, fmt.Errorf("flow rate request failed with status %d: %s", resp.StatusCode, string(body))
 	}
 
-	// Read and log the response body for debugging
+	// Read the response body (never log it: it can hold tokens and account IDs)
 	body, _ := io.ReadAll(resp.Body)
 	log.Printf("GetCurrentFlowRate: Response status: %d", resp.StatusCode)
-	log.Printf("GetCurrentFlowRate: Response body: %s", string(body))
 
 	// Parse the response using the correct structure
 	var flowRateResp struct {
@@ -727,8 +693,6 @@ func (c *FlumeClient) QueryDailyTotalWaterUsage(deviceID string, since time.Time
 	}
 
 	url := fmt.Sprintf("%s/me/devices/%s/query", c.baseURL, deviceID)
-	log.Printf("QueryDailyTotalWaterUsage: Querying URL: %s", url)
-	log.Printf("QueryDailyTotalWaterUsage: Request body: %s", string(jsonData))
 	log.Printf("QueryDailyTotalWaterUsage: Since: %v, Until: %v", since, until)
 
 	req, err := http.NewRequest("POST", url, bytes.NewBuffer(jsonData))
@@ -755,10 +719,9 @@ func (c *FlumeClient) QueryDailyTotalWaterUsage(deviceID string, since time.Time
 		return nil, fmt.Errorf("query request failed with status %d: %s", resp.StatusCode, string(body))
 	}
 
-	// Read and log the response body for debugging
+	// Read the response body (never log it: it can hold tokens and account IDs)
 	body, _ := io.ReadAll(resp.Body)
 	log.Printf("QueryDailyTotalWaterUsage: Response status: %d", resp.StatusCode)
-	log.Printf("QueryDailyTotalWaterUsage: Response body: %s", string(body))
 
 	// Create a new reader since we consumed the body
 	bodyReader := bytes.NewReader(body)
@@ -804,8 +767,6 @@ func (c *FlumeClient) QueryWaterUsage(deviceID string, bucket string, since time
 	}
 
 	url := fmt.Sprintf("%s/me/devices/%s/query", c.baseURL, deviceID)
-	log.Printf("QueryWaterUsage: Querying URL: %s", url)
-	log.Printf("QueryWaterUsage: Request body: %s", string(jsonData))
 	log.Printf("QueryWaterUsage: Bucket: %s, Since: %v, Until: %v", bucket, since, until)
 
 	req, err := http.NewRequest("POST", url, bytes.NewBuffer(jsonData))
@@ -832,10 +793,9 @@ func (c *FlumeClient) QueryWaterUsage(deviceID string, bucket string, since time
 		return nil, fmt.Errorf("query request failed with status %d: %s", resp.StatusCode, string(body))
 	}
 
-	// Read and log the response body for debugging
+	// Read the response body (never log it: it can hold tokens and account IDs)
 	body, _ := io.ReadAll(resp.Body)
 	log.Printf("QueryWaterUsage: Response status: %d", resp.StatusCode)
-	log.Printf("QueryWaterUsage: Response body: %s", string(body))
 
 	// Create a new reader since we consumed the body
 	bodyReader := bytes.NewReader(body)

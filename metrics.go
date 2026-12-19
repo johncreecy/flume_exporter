@@ -306,11 +306,11 @@ func (e *FlumeExporter) CollectMetrics() {
 
 	// Process each device
 	for _, device := range devices {
-		log.Printf("Processing device %s - Type: %d, Location: '%s'", device.ID, device.Type, device.Location.Name)
+		log.Printf("Processing device %s - Type: %d, Location: '%s'", shortID(device.ID), device.Type, device.Location.Name)
 
 		// Check if this device should be processed based on DeviceIDs configuration
 		if !e.shouldProcessDevice(device.ID) {
-			log.Printf("Skipping device %s (not in DeviceIDs filter)", device.ID)
+			log.Printf("Skipping device %s (not in DeviceIDs filter)", shortID(device.ID))
 			continue
 		}
 
@@ -324,7 +324,7 @@ func (e *FlumeExporter) CollectMetrics() {
 
 		// Skip bridge devices (type 1) as they don't have sensor data
 		if device.Type == 1 {
-			log.Printf("Skipping bridge device %s", device.ID)
+			log.Printf("Skipping bridge device %s", shortID(device.ID))
 			continue
 		}
 
@@ -334,7 +334,7 @@ func (e *FlumeExporter) CollectMetrics() {
 		duration = time.Since(start)
 
 		if err != nil {
-			log.Printf("Error getting flow rate for device %s: %v", device.ID, err)
+			log.Printf("Error getting flow rate for device %s: %v", shortID(device.ID), err)
 			e.metrics.RecordScrapeMetrics("flow_rate", duration, false)
 		} else {
 			e.metrics.RecordScrapeMetrics("flow_rate", duration, true)
@@ -344,12 +344,12 @@ func (e *FlumeExporter) CollectMetrics() {
 				deviceName = device.ID
 			}
 			e.metrics.UpdateCurrentFlowRate(device.ID, deviceName, device.Location.Name, flowRate.Value)
-			log.Printf("Flow rate for device %s: %.2f %s", device.ID, flowRate.Value, flowRate.Units)
+			log.Printf("Flow rate for device %s: %.2f %s", shortID(device.ID), flowRate.Value, flowRate.Units)
 		}
 
 		// Check if we should collect daily total water usage (twice per day + on start)
 		if e.shouldCollectDailyTotalWaterUsage() {
-			log.Printf("Collecting daily total water usage for device %s (scheduled collection)", device.ID)
+			log.Printf("Collecting daily total water usage for device %s (scheduled collection)", shortID(device.ID))
 
 			// Get daily total water usage for the last 30 days
 			now := time.Now()
@@ -361,7 +361,7 @@ func (e *FlumeExporter) CollectMetrics() {
 			duration = time.Since(start)
 
 			if err != nil {
-				log.Printf("Error getting daily total water usage for device %s: %v", device.ID, err)
+				log.Printf("Error getting daily total water usage for device %s: %v", shortID(device.ID), err)
 				e.metrics.RecordScrapeMetrics("daily_total_usage", duration, false)
 			} else {
 				e.metrics.RecordScrapeMetrics("daily_total_usage", duration, true)
@@ -379,10 +379,10 @@ func (e *FlumeExporter) CollectMetrics() {
 						e.metrics.UpdateDailyTotalWaterUsage(device.ID, deviceName, device.Location.Name, date, dayData.Value)
 					}
 				}
-				log.Printf("Updated daily total water usage for device %s with %d days of data", device.ID, len(dailyTotalUsage.Data))
+				log.Printf("Updated daily total water usage for device %s with %d days of data", shortID(device.ID), len(dailyTotalUsage.Data))
 			}
 		} else {
-			log.Printf("Skipping daily total water usage collection for device %s (not scheduled)", device.ID)
+			log.Printf("Skipping daily total water usage collection for device %s (not scheduled)", shortID(device.ID))
 		}
 	}
 
@@ -401,4 +401,13 @@ func (e *FlumeExporter) StartPeriodicCollection(interval time.Duration) {
 			e.CollectMetrics()
 		}
 	}()
+}
+
+// shortID returns the last four characters of a device ID, so logs stay useful
+// without printing the full identifier.
+func shortID(id string) string {
+	if len(id) <= 4 {
+		return id
+	}
+	return "…" + id[len(id)-4:]
 }

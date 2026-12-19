@@ -5,6 +5,8 @@ Wants=network-online.target
 
 [Service]
 Type=simple
+# The endpoint has no authentication: set LISTEN_ADDRESS (in config.env) to 127.0.0.1:9193 or your
+# LAN address, or firewall port 9193 to your Prometheus host.
 ExecStart=/usr/local/bin/flume_exporter
 # Credentials live in a root-readable file, not in the unit
 EnvironmentFile=/etc/flume_exporter/config.env

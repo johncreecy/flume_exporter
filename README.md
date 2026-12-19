@@ -50,22 +50,24 @@ Copy `config.example` to `.env`, fill in your Flume credentials, then:
 
 ```bash
 docker run -d --name flume_exporter --restart unless-stopped \
-  -p 9193:9193 --env-file .env -v flume_tokens:/data \
+  -p 127.0.0.1:9193:9193 --env-file .env -v flume_tokens:/data \
   flume_exporter:dev
 ```
 
 The `/data` volume keeps the cached login token across restarts, which saves API calls.
 
+`127.0.0.1:` publishes the port on this machine only. If Prometheus runs on another host, publish on that machine's LAN address instead (for example `-p 192.168.1.10:9193:9193`). See [Securing the endpoint](#securing-the-endpoint).
+
 ## Configuration
 
-Settings come from environment variables (recommended) or flags. Environment variables win if both are set.
+Settings come from environment variables or flags, and environment variables win if both are set. The client secret and password can only be set through the environment.
 
 | Env var | Flag | Default | Description |
 |---------|------|---------|-------------|
 | `FLUME_CLIENT_ID` | `-client-id` | required | Flume API client ID |
-| `FLUME_CLIENT_SECRET` | `-client-secret` | required | Flume API client secret |
+| `FLUME_CLIENT_SECRET` | none (env only) | required | Flume API client secret |
 | `FLUME_USERNAME` | `-username` | required | Flume account email |
-| `FLUME_PASSWORD` | `-password` | required | Flume account password |
+| `FLUME_PASSWORD` | none (env only) | required | Flume account password |
 | `LISTEN_ADDRESS` | `-listen-address` | `:9193` | Address to listen on |
 | `METRICS_PATH` | `-metrics-path` | `/metrics` | Metrics path |
 | `DEVICE_IDS` | `-device-ids` | all devices | Comma-separated device IDs to collect |
@@ -75,7 +77,7 @@ Settings come from environment variables (recommended) or flags. Environment var
 | `BASE_URL` | `-base-url` | `https://api.flumewater.com` | Flume API base URL |
 | `TOKEN_FILE` | `-token-file` | see below | Where OAuth tokens are cached |
 
-Pass credentials through environment variables or an environment file. Command-line flags are visible to other users in the process list. Never commit your credentials; `config.example` is a template, and `.env` is git-ignored.
+Credentials are never accepted as command-line flags, because arguments are visible to other users in the process list. Use environment variables or an environment file. Never commit your credentials; `config.example` is a template, and `.env` is git-ignored.
 
 **Token cache:** tokens are cached (file mode `0600`) so restarts don't re-authenticate. The default location is `$STATE_DIRECTORY/tokens.json` when run under systemd, otherwise your user cache directory. Run with `-clear-tokens` to delete the cached tokens.
 
@@ -92,6 +94,14 @@ export FLUME_PASSWORD=...
 ```
 
 Then open `http://localhost:9193/metrics`.
+
+### Securing the endpoint
+
+The exporter has no authentication or TLS, and its metrics show when water is used (so, roughly, when you are home). By default it listens on every network interface. Limit that:
+
+- Set `LISTEN_ADDRESS=127.0.0.1:9193` if Prometheus runs on the same machine, or your LAN address (for example `192.168.1.10:9193`) if not.
+- Or leave the default and firewall port 9193 to your Prometheus host.
+- Never expose the port to the internet. For access across networks, use a VPN or a reverse proxy that adds authentication.
 
 ### systemd
 
@@ -138,7 +148,6 @@ Things worth knowing:
 | Metric | Type | Labels | Description |
 |--------|------|--------|-------------|
 | `flume_current_flow_rate_gallons_per_minute` | Gauge | `device_id`, `device_name`, `location` | Current flow rate |
-| `flume_total_water_usage_gallons` | Gauge | `device_id`, `device_name`, `location`, `bucket` | Usage for a time period |
 | `flume_daily_total_water_usage_gallons` | Gauge | `device_id`, `device_name`, `location`, `date` | Daily total (collected at startup, around 6 AM, around 6 PM, and on a new day) |
 | `flume_device_info` | Gauge | `device_id`, `device_name`, `location`, `device_type` | Always 1 |
 | `flume_exporter_scrape_duration_seconds` | Gauge | `endpoint` | Time spent on the last API call |
