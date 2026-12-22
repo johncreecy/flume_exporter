@@ -22,7 +22,7 @@ The screenshot is the included [Grafana dashboard](#grafana-dashboard).
 ## Requirements
 
 - A Flume account with an API client (Flume portal: Settings, then Generate API Client). You need the client ID, client secret, and your account email and password.
-- Go 1.23 or later to build.
+- Go 1.26 or later to build.
 
 ## Build
 
