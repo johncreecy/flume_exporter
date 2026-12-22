@@ -22,7 +22,7 @@ type Config struct {
 	ListenAddress string
 	MetricsPath   string
 
-	// Scrape configuration
+	// Scrape configuration. A ScrapeInterval of 0 means automatic, picked from the device count.
 	ScrapeInterval time.Duration
 	Timeout        time.Duration
 
@@ -56,11 +56,11 @@ func NewConfig() *Config {
 	return &Config{
 		ListenAddress:  ":9193",
 		MetricsPath:    "/metrics",
-		ScrapeInterval: 30 * time.Second,
+		ScrapeInterval: 0,
 		Timeout:        10 * time.Second,
 		BaseURL:        "https://api.flumewater.com",
 		TokenFile:      defaultTokenFile(),
-		APIMinInterval: 30 * time.Second, // Default: minimum 30 seconds between API requests (120 requests/hour limit)
+		APIMinInterval: time.Minute, // one API request per minute, well under Flume's 120 requests/hour limit
 	}
 }
 
@@ -75,7 +75,7 @@ func LoadConfig() (*Config, error) {
 	flag.StringVar(&config.Username, "username", "", "Flume account email address")
 	flag.StringVar(&config.ListenAddress, "listen-address", config.ListenAddress, "Address to listen on")
 	flag.StringVar(&config.MetricsPath, "metrics-path", config.MetricsPath, "Path under which to expose metrics")
-	flag.DurationVar(&config.ScrapeInterval, "scrape-interval", config.ScrapeInterval, "Interval between metric scrapes")
+	flag.DurationVar(&config.ScrapeInterval, "scrape-interval", config.ScrapeInterval, "Interval between Flume API collections (default: automatic, 2 to 10 minutes from the device count)")
 	flag.DurationVar(&config.Timeout, "timeout", config.Timeout, "Request timeout")
 	flag.StringVar(&config.BaseURL, "base-url", config.BaseURL, "Flume API base URL")
 	flag.DurationVar(&config.APIMinInterval, "api-min-interval", config.APIMinInterval, "Minimum interval between Flume API requests")
@@ -111,10 +111,10 @@ func LoadConfig() (*Config, error) {
 		config.BaseURL = val
 	}
 	if val := os.Getenv("SCRAPE_INTERVAL"); val != "" {
-		if parsed, err := time.ParseDuration(val); err == nil {
+		if parsed, err := time.ParseDuration(val); err == nil && parsed > 0 {
 			config.ScrapeInterval = parsed
 		} else {
-			log.Printf("Warning: Invalid SCRAPE_INTERVAL value '%s', using default: %v", val, config.ScrapeInterval)
+			log.Printf("Warning: Invalid SCRAPE_INTERVAL value '%s', using automatic", val)
 		}
 	}
 	if val := os.Getenv("TIMEOUT"); val != "" {
@@ -172,20 +172,14 @@ func LoadConfig() (*Config, error) {
 	return config, nil
 }
 
-// calculateOptimalScrapeInterval determines the optimal scrape interval based on device count
-// to stay under Flume's 120 requests/hour limit
+// calculateOptimalScrapeInterval picks the polling interval from the device count, so
+// the average request rate stays at the API minimum interval (one per minute by default)
 func (c *Config) calculateOptimalScrapeInterval(deviceCount int) time.Duration {
-	// Base requests per scrape: 1 (get devices) + deviceCount (flow rate) + deviceCount (daily total when scheduled)
-	// Daily total is collected ~2x per day, so average per scrape is minimal
-	baseRequestsPerScrape := 1 + deviceCount
+	// Requests per poll: 1 (get devices) + deviceCount (flow rate)
+	// The daily totals are fetched about twice a day, so they add almost nothing
+	requestsPerPoll := 1 + deviceCount
 
-	// Target: stay under 120 requests/hour
-	// Formula: interval = 3600 seconds / (120 / baseRequestsPerScrape)
-	// Simplified: interval = 30 * baseRequestsPerScrape seconds
-	optimalIntervalSeconds := 30 * baseRequestsPerScrape
-
-	// Convert to time.Duration
-	optimalInterval := time.Duration(optimalIntervalSeconds) * time.Second
+	optimalInterval := c.APIMinInterval * time.Duration(requestsPerPoll)
 
 	// Ensure minimum interval of 2 minutes and maximum of 10 minutes
 	// 2 minutes provides safer margin below rate limit for all device counts
@@ -198,10 +192,10 @@ func (c *Config) calculateOptimalScrapeInterval(deviceCount int) time.Duration {
 	return optimalInterval
 }
 
-// GetScrapeInterval returns the optimal scrape interval based on device count
+// GetScrapeInterval returns the polling interval: the one the user set, otherwise
+// the automatic one for the device count
 func (c *Config) GetScrapeInterval(deviceCount int) time.Duration {
-	// If user specified a custom interval, use that
-	if c.ScrapeInterval != 30*time.Second {
+	if c.ScrapeInterval > 0 {
 		return c.ScrapeInterval
 	}
 

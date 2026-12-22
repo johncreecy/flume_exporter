@@ -28,7 +28,11 @@ func main() {
 	log.Printf("Configuration loaded:")
 	log.Printf("  Listen Address: %s", config.ListenAddress)
 	log.Printf("  Metrics Path: %s", config.MetricsPath)
-	log.Printf("  Scrape Interval: %s", config.ScrapeInterval)
+	if config.ScrapeInterval > 0 {
+		log.Printf("  Scrape Interval: %s", config.ScrapeInterval)
+	} else {
+		log.Printf("  Scrape Interval: automatic")
+	}
 	log.Printf("  Timeout: %s", config.Timeout)
 	log.Printf("  Base URL: %s", config.BaseURL)
 	log.Printf("  API Min Interval: %s", config.APIMinInterval)
@@ -212,6 +216,11 @@ func main() {
 
 			// Update config with optimal interval
 			config.ScrapeInterval = optimalInterval
+		}
+
+		// Without a device count (the lookup failed) assume one device
+		if config.ScrapeInterval <= 0 {
+			config.ScrapeInterval = config.GetScrapeInterval(1)
 		}
 
 		// Start periodic metric collection

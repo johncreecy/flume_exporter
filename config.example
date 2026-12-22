@@ -13,12 +13,13 @@ METRICS_PATH=/metrics
 BASE_URL=https://api.flumewater.com
 
 # Rate Limiting (OPTIONAL)
-# Minimum interval between Flume API requests (default: 30s = 120 requests/hour limit)
-API_MIN_INTERVAL=30s
+# Minimum interval between Flume API requests (default: 1m, Flume allows about 120 requests/hour)
+API_MIN_INTERVAL=1m
 
 # Scraping Configuration (OPTIONAL)
-# Interval between metric scrapes (default: 30s)
-SCRAPE_INTERVAL=30s
+# Interval between Flume API collections (default: automatic, 2 to 10 minutes from the device count)
+# Prometheus scraping the exporter does not change it
+#SCRAPE_INTERVAL=5m
 
 # Request timeout (default: 10s)
 TIMEOUT=10s

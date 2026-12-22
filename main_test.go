@@ -14,10 +14,11 @@ func TestCalculateOptimalScrapeInterval(t *testing.T) {
 		devices int
 		want    time.Duration
 	}{
-		{0, 2 * time.Minute},    // floor
-		{3, 2 * time.Minute},    // 30s * 4 = 120s
-		{10, 330 * time.Second}, // 30s * 11
-		{50, 10 * time.Minute},  // ceiling
+		{0, 2 * time.Minute},   // floor
+		{1, 2 * time.Minute},   // 60s * 2
+		{3, 4 * time.Minute},   // 60s * 4
+		{9, 10 * time.Minute},  // 60s * 10
+		{50, 10 * time.Minute}, // ceiling
 	}
 	for _, tt := range tests {
 		if got := c.calculateOptimalScrapeInterval(tt.devices); got != tt.want {
@@ -26,11 +27,44 @@ func TestCalculateOptimalScrapeInterval(t *testing.T) {
 	}
 }
 
+func TestCalculateOptimalScrapeIntervalFollowsAPIMinInterval(t *testing.T) {
+	c := NewConfig()
+	c.APIMinInterval = 30 * time.Second
+	if got := c.calculateOptimalScrapeInterval(9); got != 5*time.Minute {
+		t.Errorf("got %v, want 5m", got)
+	}
+}
+
 func TestGetScrapeIntervalHonorsCustomValue(t *testing.T) {
 	c := NewConfig()
 	c.ScrapeInterval = 45 * time.Second
 	if got := c.GetScrapeInterval(10); got != 45*time.Second {
 		t.Errorf("got %v, want 45s", got)
+	}
+}
+
+func TestGetScrapeIntervalHonorsThirtySeconds(t *testing.T) {
+	c := NewConfig()
+	c.ScrapeInterval = 30 * time.Second
+	if got := c.GetScrapeInterval(1); got != 30*time.Second {
+		t.Errorf("got %v, want 30s", got)
+	}
+}
+
+func TestGetScrapeIntervalIsAutomaticByDefault(t *testing.T) {
+	c := NewConfig()
+	if got := c.GetScrapeInterval(3); got != 4*time.Minute {
+		t.Errorf("got %v, want 4m", got)
+	}
+	c.ScrapeInterval = -time.Second
+	if got := c.GetScrapeInterval(3); got != 4*time.Minute {
+		t.Errorf("negative interval: got %v, want 4m", got)
+	}
+}
+
+func TestDefaultAPIMinIntervalIsOneMinute(t *testing.T) {
+	if got := NewConfig().APIMinInterval; got != time.Minute {
+		t.Errorf("got %v, want 1m", got)
 	}
 }
 

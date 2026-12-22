@@ -49,17 +49,23 @@ jobs:
           COMMIT="$GITHUB_SHA" scripts/build.sh binaries
           cd out && sha256sum * > SHA256SUMS
 
-      # multi-arch image on GitHub Container Registry (private while the repo is private)
+      # multi-arch image on GitHub Container Registry and Docker Hub, from one build
       # "latest" only moves on a real tag, main builds move "edge"
       - name: image
+        env:
+          DOCKERHUB_USERNAME: ${{ vars.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
         run: |
           image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          hub_image="docker.io/${DOCKERHUB_USERNAME,,}/${GITHUB_REPOSITORY#*/}"
           moving=latest; [ "$PRERELEASE" = true ] && moving=edge
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          echo "$DOCKERHUB_TOKEN" | docker login docker.io -u "$DOCKERHUB_USERNAME" --password-stdin
           docker buildx build \
             --platform linux/amd64,linux/arm64,linux/arm/v7 \
             --build-arg "VERSION=$VERSION" --build-arg "COMMIT=$GITHUB_SHA" \
             -t "$image:$VERSION" -t "$image:$moving" \
+            -t "$hub_image:$VERSION" -t "$hub_image:$moving" \
             --provenance=mode=max --sbom=true \
             --push .
 

@@ -14,7 +14,7 @@ The screenshot is the included [Grafana dashboard](#grafana-dashboard).
 - Multi-device support with device name and location labels
 - Optional filtering by device ID
 - Token caching, with refresh before expiry, to keep API calls low
-- Built-in rate limiting to stay under Flume's API limit (about 120 requests/hour)
+- Built-in rate limiting: one Flume API request per minute by default, well under Flume's limit (about 120 requests/hour)
 - Exporter health metrics, including a rate-limit error counter
 - A ready-made [Grafana dashboard](#grafana-dashboard)
 - Docker image and prebuilt binaries for Linux (amd64, arm64, armv7) and Windows
@@ -46,13 +46,15 @@ scripts/build.sh image      # runtime image for this machine
 
 ### Docker
 
-Copy `config.example` to `.env`, fill in your Flume credentials, then:
+Copy `config.example` to `.env`, fill in your Flume credentials, then run the published image from Docker Hub. The same image is on `ghcr.io/johncreecy/flume_exporter`.
 
 ```bash
 docker run -d --name flume_exporter --restart unless-stopped \
   -p 127.0.0.1:9193:9193 --env-file .env -v flume_tokens:/data \
-  flume_exporter:dev
+  johncreecy/flume_exporter:latest
 ```
+
+To run an image you built yourself with `scripts/build.sh image`, use `flume_exporter:dev` instead.
 
 The `/data` volume keeps the cached login token across restarts, which saves API calls.
 
@@ -72,7 +74,7 @@ Settings come from environment variables or flags, and environment variables win
 | `METRICS_PATH` | `-metrics-path` | `/metrics` | Metrics path |
 | `DEVICE_IDS` | `-device-ids` | all devices | Comma-separated device IDs to collect |
 | `SCRAPE_INTERVAL` | `-scrape-interval` | automatic | Interval between API collections (see below) |
-| `API_MIN_INTERVAL` | `-api-min-interval` | `30s` | Minimum time between Flume API requests |
+| `API_MIN_INTERVAL` | `-api-min-interval` | `1m` | Minimum time between Flume API requests |
 | `TIMEOUT` | `-timeout` | `10s` | HTTP request timeout |
 | `BASE_URL` | `-base-url` | `https://api.flumewater.com` | Flume API base URL |
 | `TOKEN_FILE` | `-token-file` | see below | Where OAuth tokens are cached |
@@ -81,7 +83,7 @@ Credentials are never accepted as command-line flags, because arguments are visi
 
 **Token cache:** tokens are cached (file mode `0600`) so restarts don't re-authenticate. The default location is `$STATE_DIRECTORY/tokens.json` when run under systemd, otherwise your user cache directory. Run with `-clear-tokens` to delete the cached tokens.
 
-**Scrape interval:** unless you set one, the exporter picks an interval from your device count (between 2 and 10 minutes) so it stays under Flume's rate limit.
+**Scrape interval:** the exporter asks the Flume API on its own timer, not when Prometheus scrapes it, so how often Prometheus scrapes makes no difference to the number of API requests. Unless you set `SCRAPE_INTERVAL`, it picks an interval from your device count, `API_MIN_INTERVAL` times (1 + devices), between 2 and 10 minutes. One device is polled every 2 minutes.
 
 ## Run
 
