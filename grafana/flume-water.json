@@ -40,7 +40,7 @@
     }
   ],
   "id": null,
-  "title": "Flume Water",
+  "title": "Flume Water (unofficial)",
   "description": "Water usage from Flume monitors: flow rate, daily totals and a leak check. Requires the unofficial flume_exporter for Prometheus: https://github.com/johncreecy/flume_exporter. Hobby project, not affiliated with Flume, Inc.",
   "uid": "flume-water",
   "tags": [
