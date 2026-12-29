@@ -2,6 +2,8 @@
 
 A Prometheus exporter for [Flume](https://flumewater.com/) water monitoring devices. It reads your own account data from the Flume API and exposes it as Prometheus metrics.
 
+This is a personal project that I work on occasionally. Updates, fixes and replies may be slow or may not happen.
+
 > This project is not affiliated with Flume, Inc. It is an unofficial client for the Flume Personal API. Make sure your use complies with [Flume's API terms](https://flumetech.readme.io/reference/introduction).
 
 ![Grafana dashboard showing flow rate, estimated hourly usage and 30 days of daily water usage](docs/dashboard-flume.png)
@@ -136,6 +138,8 @@ The exporter collects from the Flume API on its own schedule, so Prometheus scra
 ## Grafana dashboard
 
 Import [`grafana/flume-water.json`](grafana/flume-water.json) with **Dashboards → New → Import → Upload JSON file**, then pick your Prometheus datasource.
+
+Tested on Grafana 12.2.1 and 13.4.1. Older versions may work but are untested.
 
 - **Overview (one screen):** flow right now, water used today, average per day, a 24-hour estimate, a leak check and the Flume API status, then the flow-rate graph, estimated hourly usage, the last 30 days as a bar chart, and your devices.
 - **Collapsible sections:** usage history, flow detail and exporter health.

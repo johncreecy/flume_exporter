@@ -1,5 +1,47 @@
 {
+  "__inputs": [],
+  "__elements": {},
+  "__requires": [
+    {
+      "type": "grafana",
+      "id": "grafana",
+      "name": "Grafana",
+      "version": "12.2.1"
+    },
+    {
+      "type": "datasource",
+      "id": "prometheus",
+      "name": "Prometheus",
+      "version": "1.0.0"
+    },
+    {
+      "type": "panel",
+      "id": "barchart",
+      "name": "Bar chart",
+      "version": "12.2.1"
+    },
+    {
+      "type": "panel",
+      "id": "stat",
+      "name": "Stat",
+      "version": "12.2.1"
+    },
+    {
+      "type": "panel",
+      "id": "table",
+      "name": "Table",
+      "version": "12.2.1"
+    },
+    {
+      "type": "panel",
+      "id": "timeseries",
+      "name": "Time series",
+      "version": "12.2.1"
+    }
+  ],
+  "id": null,
   "title": "Flume Water",
+  "description": "Water usage from Flume monitors: flow rate, daily totals and a leak check. Requires the unofficial flume_exporter for Prometheus: https://github.com/johncreecy/flume_exporter. Hobby project, not affiliated with Flume, Inc.",
   "uid": "flume-water",
   "tags": [
     "flume",
@@ -19,7 +61,20 @@
   "annotations": {
     "list": []
   },
-  "links": [],
+  "links": [
+    {
+      "title": "flume_exporter (unofficial)",
+      "type": "link",
+      "url": "https://github.com/johncreecy/flume_exporter",
+      "icon": "external link",
+      "tooltip": "The unofficial Prometheus exporter this dashboard needs",
+      "targetBlank": true,
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": false,
+      "tags": []
+    }
+  ],
   "templating": {
     "list": [
       {
